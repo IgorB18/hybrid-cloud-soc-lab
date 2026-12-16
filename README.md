@@ -1,24 +1,18 @@
 # Hybrid Cloud SOC Lab
 
-A hands-on security operations lab built to practise threat hunting, detection engineering and incident response across Windows and AWS using Microsoft Sentinel. All simulations were authorised and performed in my own lab environment.
+A hands on security operations lab built to practise threat hunting, detection engineering, and incident response across Windows and AWS using Microsoft Sentinel. All simulations were performed in my own lab environment.
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    W[Windows Server VM] --> A[Azure Monitor Agent]
-    A --> L[Log Analytics workspace]
-    C[AWS CloudTrail] --> S[Amazon S3]
-    S -->|Object notifications| Q[Amazon SQS]
-    Q --> D[Sentinel AWS connector]
-    S -->|Log retrieval| D
-    I[IAM role / OIDC federation] -.-> D
-    D --> L
-    L --> M[Microsoft Sentinel]
-    M --> R[Analytics rules and incidents]
+flowchart TD
+    A[AWS CloudTrail] -->|Logs| B[Amazon S3]
+    B --> C[Microsoft Sentinel]
+    D[Windows Server VM] -->|Security events| C
 ```
 
-Windows security events were collected using Azure Monitor Agent, with process creation and command-line auditing enabled. AWS management events were collected through CloudTrail, S3 and SQS using a resource-scoped IAM role and federated OIDC authentication instead of permanent access keys.
+
+Windows security events were collected using Azure Monitor Agent, with process creation and command-line auditing enabled. AWS management events were collected through CloudTrail, S3 and SQS using an IAM role and OIDC authentication rather than permanent access keys.
 
 ## Detection engineering
 
@@ -54,3 +48,7 @@ Observed ingestion latency across 761 events: average 6.66 minutes, minimum 1 mi
 ## Limitations
 
 Account creation and scheduled task activity can be legitimate. Production detections require contextual enrichment, approved provisioning baselines, robust deduplication and monitoring of ingestion delays. The ingestion-time filter may miss events if execution is delayed. This lab used controlled simulations, not real compromises. Python automation is outside the completed scope.
+
+## Additional Evidence
+
+The full collection of lab screenshots, including infrastructure configuration, threat hunting, detection engineering and incident response, is available in the [screenshots directory](./screenshots).
