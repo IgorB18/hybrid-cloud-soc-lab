@@ -1,0 +1,4 @@
+AWSCloudTrail
+| where TimeGenerated > ago(24h)
+| extend DelayMinutes = datetime_diff("minute", ingestion_time(), TimeGenerated)
+| summarize AverageDelay=avg(DelayMinutes), MaximumDelay=max(DelayMinutes), MinimumDelay=min(DelayMinutes), TotalEvents=count()

@@ -1,0 +1,3 @@
+AWSCloudTrail
+| summarize EventCount=count() by EventSource, EventName
+| order by EventCount desc

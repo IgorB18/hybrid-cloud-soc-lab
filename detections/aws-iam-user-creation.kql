@@ -1,0 +1,10 @@
+// Tuned version: every 5 minutes; lookback 1 hour.
+// Ingestion-time filtering reduces overlap but does not guarantee exactly-once detection.
+AWSCloudTrail
+| where TimeGenerated > ago(1h)
+| where ingestion_time() > ago(5m)
+| where EventSource == "iam.amazonaws.com"
+| where EventName == "CreateUser"
+| where isempty(ErrorCode)
+| extend CreatedUser = tostring(parse_json(RequestParameters).userName)
+| project TimeGenerated, EventName, CreatedUser, UserIdentityArn, UserIdentityAccountId, SourceIpAddress, AWSRegion, SessionIssuerUserName, AwsEventId

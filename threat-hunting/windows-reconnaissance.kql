@@ -1,0 +1,8 @@
+SecurityEvent
+| where EventID == 4688
+| where TimeGenerated > ago(1h)
+| extend Process = tolower(tostring(split(NewProcessName, "\\")[-1]))
+| where Process in ("whoami.exe", "hostname.exe", "ipconfig.exe", "net.exe")
+| summarize EventCount=count(), UniqueProcesses=dcount(Process), Processes=make_set(Process), Commands=make_set(CommandLine) by Computer, Account, bin(TimeGenerated,5m)
+| where UniqueProcesses >= 3
+| order by TimeGenerated desc

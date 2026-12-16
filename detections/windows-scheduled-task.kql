@@ -1,0 +1,14 @@
+// Schedule: every 5 minutes; lookback 10 minutes.
+SecurityEvent
+| where TimeGenerated > ago(10m)
+| where EventID == 4698
+| extend Decoded = replace_string(tostring(EventData), "&lt;", "<")
+| extend Decoded = replace_string(Decoded, "&gt;", ">")
+| extend TaskName = extract(@"<URI>(.*?)</URI>", 1, Decoded)
+| extend Executable = extract(@"<Command>(.*?)</Command>", 1, Decoded)
+| extend RunAs = extract(@"<UserId>(.*?)</UserId>", 1, Decoded)
+| extend Arguments = extract(@"<Arguments>(.*?)</Arguments>", 1, Decoded)
+| extend Binary = tolower(tostring(split(Executable, "\\")[-1]))
+| where RunAs == "S-1-5-18"
+| where Binary in ("powershell.exe","pwsh.exe","cmd.exe","wscript.exe","cscript.exe","mshta.exe","rundll32.exe","whoami.exe")
+| project TimeGenerated, Computer, TaskName, Executable, RunAs, Arguments

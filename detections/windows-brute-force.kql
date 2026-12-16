@@ -1,0 +1,7 @@
+// Schedule: every 5 minutes; lookback 10 minutes. Overlap can repeat alerts.
+SecurityEvent
+| where TimeGenerated > ago(10m)
+| where EventID == 4625
+| summarize FailedAttempts=count(), FirstAttempt=min(TimeGenerated), LastAttempt=max(TimeGenerated), SourceIPs=make_set(IpAddress), LogonTypes=make_set(LogonType), FailureReasons=make_set(SubStatus) by Computer, TargetUserName, Account
+| where FailedAttempts >= 5
+| extend AttackDuration=LastAttempt-FirstAttempt, timestamp=LastAttempt
