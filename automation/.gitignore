@@ -1,0 +1,11 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+
+data/*
+reports/*
+
+!data/sample_events.csv
+!reports/sample_report.md
