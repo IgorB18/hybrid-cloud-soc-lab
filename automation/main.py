@@ -1,7 +1,11 @@
 import argparse
 from pathlib import Path
 import pandas as pd
-from src.detections import detect_logins
+from src.detections import (
+    detect_logins,
+    detect_iam_activity,
+    detect_access_denied
+)
 from src.log_parser import LogParser
 
 
@@ -102,6 +106,24 @@ def main():
         .value_counts()
         .to_string()
     )
+
+    print("\n=== AWS IAM DETECTIONS ===")
+
+    iam_findings = detect_iam_activity(aws)
+
+    print(f"IAM detections: {len(iam_findings)}")
+
+    if iam_findings:
+        print(pd.DataFrame(iam_findings).to_string(index=False))
+
+    print("\n=== AWS ACCESS DENIED DETECTIONS ===")
+
+    denied_findings = detect_access_denied(aws)
+
+    print(f"Access denied detections: {len(denied_findings)}")
+
+    if denied_findings:
+        print(pd.DataFrame(denied_findings).to_string(index=False))
 
 
 if __name__ == "__main__":
