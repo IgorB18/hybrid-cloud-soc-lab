@@ -39,7 +39,7 @@ Detection queries are available in [detections/](detections/). Each rule generat
 
 Integrated AWS CloudTrail and confirmed ingestion into the `AWSCloudTrail` table. Created unprivileged test IAM users without console access or access keys to simulate account creation. Both a custom analytics rule and an existing unusual IAM user creation detection generated incidents.
 
-The initial custom rule ran every five minutes with a 30-minute lookback, producing six cases within approximately 20 minutes. I introduced ingestion-time filtering and extended the event-time lookback to accommodate delayed telemetry. Subsequent testing generated cases, but exactly-once detection was not established.
+The initial custom rule ran every five minutes with a 30-minute lookback, producing six cases within approximately 20 minutes. I introduced ingestion-time filtering and extended the event-time lookback to accommodate delays. Subsequent testing generated cases, but exactly-once detection was not established.
 
 Observed ingestion latency across 761 events: average 6.66 minutes, minimum 1 minute, maximum 10 minutes (minute-resolution measurement). These are observed values, not delivery guarantees.
 
@@ -47,7 +47,7 @@ Observed ingestion latency across 761 events: average 6.66 minutes, minimum 1 mi
 
 ## Limitations
 
-Account creation and scheduled task activity can be legitimate. Production detections require contextual enrichment, approved provisioning baselines, robust deduplication and monitoring of ingestion delays. The ingestion-time filter may miss events if execution is delayed. This lab used controlled simulations, not real compromises. Python automation is outside the completed scope.
+Account creation and scheduled task activity is simulated. Real detections in production require context, approved baselines, robust deduplication and monitoring of ingestion delays. The ingestion-time filter may miss events if execution is delayed. Some goals I set are incomplete at the moment, like Python automation.
 
 ## Additional Evidence
 
