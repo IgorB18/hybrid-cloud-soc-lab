@@ -1,17 +1,5 @@
 AWSCloudTrail
-| project
-    TimeGenerated,
-    AwsEventId,
-    EventSource,
-    EventName,
-    UserIdentityType,
-    UserIdentityArn,
-    SessionIssuerUserName,
-    SourceIpAddress,
-    AWSRegion,
-    RequestParameters,
-    ResponseElements,
-    ErrorCode,
-    ErrorMessage,
-    UserAgent
+| project TimeGenerated, AwsEventId, EventSource, EventName, UserIdentityType,
+    UserIdentityArn, SessionIssuerUserName, SourceIpAddress, AWSRegion,
+    RequestParameters, ResponseElements, ErrorCode, ErrorMessage, UserAgent
 | order by TimeGenerated asc

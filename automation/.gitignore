@@ -1,11 +1,11 @@
+.env*
 .venv/
-.env
+venv/
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
-
-data/*
+*.csv
+data/
+private/
 reports/*
-
-!data/sample_events.csv
 !reports/sample_report.md

@@ -1,87 +1,54 @@
-import pandas as pd
+from html import unescape
 from pathlib import Path
+import re
+import xml.etree.ElementTree as ET
+import pandas as pd
 
 
 class LogParser:
-    def __init__(self, data_dir: Path):
-        self.data_dir = Path(data_dir)
+    def __init__(self, data_dir):
+        self.folder = Path(data_dir)
 
-    def load_csv(self, filename: str) -> pd.DataFrame:
-        filepath = self.data_dir / filename
+    def _read(self, name, required):
+        path = self.folder / f"{name}_events.csv"
+        df = pd.read_csv(path, dtype="string", encoding="utf-8-sig",
+                         keep_default_na=False, na_values=["", "-"])
+        missing = set(required + ["TimeGenerated"]) - set(df.columns)
+        if missing or df.empty:
+            raise ValueError(f"{name}: empty export or missing columns {sorted(missing)}")
+        df["TimeGenerated"] = pd.to_datetime(df["TimeGenerated"], utc=True, format="mixed")
+        if df["TimeGenerated"].isna().any():
+            raise ValueError(f"{name}: missing timestamps")
+        return df.sort_values("TimeGenerated", kind="stable").reset_index(drop=True)
 
-        if not filepath.exists():
-            raise FileNotFoundError(f"File not found: {filepath}")
-
-        df = pd.read_csv(filepath, low_memory=False)
-
-        if df.empty:
-            raise ValueError(f"No events found in {filename}")
-
+    def parse_windows(self):
+        df = self._read("windows", ["Computer", "EventID", "TargetUserName", "EventData"])
+        df["EventID"] = pd.to_numeric(df["EventID"]).astype("Int64")
         return df
 
-    def normalise(self, df: pd.DataFrame) -> pd.DataFrame:
-        df = df.copy()
+    def parse_aws(self):
+        df = self._read("aws", ["AwsEventId", "EventName", "EventSource", "UserIdentityArn",
+                                "SessionIssuerUserName", "SourceIpAddress", "ErrorCode",
+                                "RequestParameters"])
+        ids = df["AwsEventId"]
+        return df.loc[~(ids.notna() & ids.duplicated())].reset_index(drop=True)
 
-        df.replace(["-", "", "N/A"], pd.NA, inplace=True)
 
-        df["TimeGenerated"] = pd.to_datetime(
-            df["TimeGenerated"],
-            utc=True,
-            errors="coerce",
-            format="mixed"
-        )
-
-        invalid_dates = df["TimeGenerated"].isna().sum()
-
-        if invalid_dates:
-            raise ValueError(
-                f"Found {invalid_dates} invalid timestamps"
-            )
-
-        return df.sort_values("TimeGenerated").reset_index(drop=True)
-
-    def validate_columns(self, df, required_columns):
-        missing = set(required_columns) - set(df.columns)
-
-        if missing:
-            raise ValueError(f"Missing columns: {missing}")
-
-    def parse_windows(self) -> pd.DataFrame:
-        df = self.load_csv("windows_events.csv")
-
-        self.validate_columns(df, [
-            "TimeGenerated",
-            "EventID",
-            "Computer",
-            "TargetUserName",
-            "IpAddress",
-            "LogonType"
-        ])
-
-        df = self.normalise(df)
-
-        df["EventID"] = pd.to_numeric(
-            df["EventID"], errors="raise"
-        ).astype("Int64")
-
-        return df
-
-    def parse_aws(self) -> pd.DataFrame:
-        df = self.load_csv("aws_events.csv")
-
-        self.validate_columns(df, [
-            "TimeGenerated",
-            "AwsEventId",
-            "EventName",
-            "EventSource",
-            "SourceIpAddress"
-        ])
-
-        df = self.normalise(df)
-
-        duplicates = (
-            df["AwsEventId"].notna()
-            & df["AwsEventId"].duplicated()
-        )
-
-        return df.loc[~duplicates].reset_index(drop=True)
+def parse_task(value):
+    """Handle raw and escaped Task XML inside the exported EventData."""
+    text = str(value)
+    for _ in range(3):
+        match = re.search(r"<Task\b[^>]*>.*?</Task>", text, re.S)
+        if match:
+            try:
+                root = ET.fromstring(match.group())
+            except ET.ParseError:
+                return {}
+            return {
+                "Task": root.findtext(".//{*}URI") or "Unknown",
+                "RunAs": root.findtext(".//{*}Principal/{*}UserId") or "Unknown",
+                "Commands": [e.text.strip() for e in root.findall(".//{*}Exec/{*}Command")
+                             if e.text and e.text.strip()]
+            }
+        text = unescape(text)
+    return {}

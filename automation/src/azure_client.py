@@ -1,40 +1,29 @@
-import os
+"""Optional read-only collection. Existing CSVs are never overwritten."""
 from datetime import timedelta
-
+import os
 import pandas as pd
-from dotenv import load_dotenv
 from azure.identity import InteractiveBrowserCredential
 from azure.monitor.query import LogsQueryClient, LogsQueryStatus
+from dotenv import load_dotenv
 
-load_dotenv()
 
-
-class AzureClient:
-    def __init__(self):
-        self.workspace_id = os.environ["AZURE_WORKSPACE_ID"]
-        self.tenant_id = os.environ["AZURE_TENANT_ID"]
-
-        self.credential = InteractiveBrowserCredential(
-            tenant_id=self.tenant_id
-        )
-
-        self.client = LogsQueryClient(self.credential)
-
-    def run_query(self, query: str, days: int = 30) -> pd.DataFrame:
-        response = self.client.query_workspace(
-            workspace_id=self.workspace_id,
-            query=query,
-            timespan=timedelta(days=days)
-        )
-
-        if response.status != LogsQueryStatus.SUCCESS:
-            raise RuntimeError(
-                f"Query incomplete: {response.partial_error}"
-            )
-
-        table = response.tables[0]
-
-        return pd.DataFrame(
-            data=table.rows,
-            columns=table.columns
-        )
+def collect(base):
+    load_dotenv(base / ".env")
+    folder = base / "data"
+    folder.mkdir(exist_ok=True)
+    targets = {name: folder / f"{name}_events.csv" for name in ("windows", "aws")}
+    if any(path.exists() for path in targets.values()):
+        raise FileExistsError("Existing export found. Run without --collect or archive both CSVs first.")
+    workspace = os.environ["AZURE_WORKSPACE_ID"]
+    credential = InteractiveBrowserCredential(tenant_id=os.environ["AZURE_TENANT_ID"])
+    frames = {}
+    with credential, LogsQueryClient(credential) as client:
+        for name in targets:
+            query = (base / "queries" / f"{name}.kql").read_text(encoding="utf-8")
+            response = client.query_workspace(workspace, query, timespan=timedelta(days=30))
+            if response.status != LogsQueryStatus.SUCCESS or not response.tables[0].rows:
+                raise RuntimeError(f"{name}: empty or incomplete results. No exports written.")
+            table = response.tables[0]
+            frames[name] = pd.DataFrame(table.rows, columns=table.columns)
+    for name, path in targets.items():
+        frames[name].to_csv(path, index=False, mode="x")
