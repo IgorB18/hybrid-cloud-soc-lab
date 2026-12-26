@@ -1,6 +1,7 @@
 import argparse
 from pathlib import Path
-
+import pandas as pd
+from src.detections import detect_logins
 from src.log_parser import LogParser
 
 
@@ -69,6 +70,38 @@ def main():
 
     print("\n=== AWS EVENT SUMMARY ===")
     print(aws["EventName"].value_counts().head(15))
+
+    print("\n=== AUTHENTICATION DETECTIONS ===")
+
+    findings = detect_logins(windows)
+
+    print(f"Suspicious login bursts: {len(findings)}")
+
+    if findings:
+        results = pd.DataFrame(findings)
+        print(results.to_string(index=False))
+    else:
+        print("No suspicious authentication activity detected.")
+
+    print("\n=== AWS IAM EVENT SUMMARY ===")
+
+    iam_events = aws[
+        aws["EventSource"] == "iam.amazonaws.com"
+    ]
+
+    print(iam_events["EventName"].value_counts().to_string())
+
+    print("\n=== AWS FAILED API REQUESTS ===")
+
+    failed_requests = aws[
+        aws["ErrorCode"].notna()
+    ]
+
+    print(
+        failed_requests["ErrorCode"]
+        .value_counts()
+        .to_string()
+    )
 
 
 if __name__ == "__main__":
